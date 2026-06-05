@@ -1,5 +1,10 @@
 # Driftly
 
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Driftly logo" width="240">
+</p>
+
+
 Fixture-based regression checks for agent-fabric gateway behavior.
 
 Driftly is a primitive with TypeScript and Python implementations maintained in one public repository. The shared repo keeps the public contract, fixtures, issues, and release history aligned across languages.
