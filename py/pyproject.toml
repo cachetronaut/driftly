@@ -2,9 +2,15 @@
 name = "driftly"
 version = "0.0.0"
 description = "Fixture-based regression checks for agent-fabric gateway behavior."
+readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/cachetronaut/driftly"
+Repository = "https://github.com/cachetronaut/driftly"
+Issues = "https://github.com/cachetronaut/driftly/issues"
 
 [build-system]
 requires = ["hatchling"]
