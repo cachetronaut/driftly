@@ -1,0 +1,168 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  ComparatorMismatchError,
+  compareDriftly,
+  type DriftlyComparator,
+  type DriftlyFixture,
+  defineComparator,
+  exactComparator,
+  runDriftly,
+  runSuite,
+} from "../src/index.js";
+
+function words(value: unknown): string[] {
+  return String(value)
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word !== "" && word !== "um" && word !== "uh");
+}
+
+const spoken: DriftlyComparator = defineComparator({
+  id: "spoken-words@1",
+  matches: (expected, actual) => words(expected).join(" ") === words(actual).join(" "),
+  diagnose: (expected, actual) => ({
+    expected_words: words(expected).length,
+    actual_words: words(actual).length,
+    missing: [...new Set(words(expected))].filter((word) => !words(actual).includes(word)).length,
+  }),
+  redact: true,
+});
+
+const selection: DriftlyComparator = defineComparator({
+  id: "selection-set@2",
+  matches: (expected, actual) => {
+    const left = new Set(expected as string[]);
+    const right = new Set(actual as string[]);
+    return left.size === right.size && [...left].every((item) => right.has(item));
+  },
+  diagnose: (expected, actual) => ({
+    missing: (expected as string[]).filter((item) => !(actual as string[]).includes(item)).sort(),
+    extra: (actual as string[]).filter((item) => !(expected as string[]).includes(item)).sort(),
+  }),
+});
+
+const staticRunner = (fixture: DriftlyFixture) => ({ run: () => fixture.golden });
+
+describe("comparators", () => {
+  it("tolerates the differences a custom comparator was built for", () => {
+    const result = compareDriftly(
+      "case",
+      { trail: "turn the lights on", usage: ["a", "b"] },
+      { trail: "um turn the uh lights on", usage: ["b", "a"] },
+      { trail: spoken, usage: selection },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.comparators).toEqual({
+      trail: "spoken-words@1",
+      usage: "selection-set@2",
+      graph: exactComparator.id,
+    });
+  });
+
+  it("reports diagnostics and redacts raw values when asked", () => {
+    const result = compareDriftly(
+      "case",
+      { trail: "turn the lights on", usage: ["a", "b"] },
+      { trail: "turn the lights off", usage: ["a", "c"] },
+      { trail: spoken, usage: selection },
+    );
+
+    expect(result.diffs).toEqual([
+      {
+        field: "trail",
+        expected: undefined,
+        actual: undefined,
+        comparator: "spoken-words@1",
+        diagnostics: { expected_words: 4, actual_words: 4, missing: 1 },
+      },
+      {
+        field: "usage",
+        expected: ["a", "b"],
+        actual: ["a", "c"],
+        comparator: "selection-set@2",
+        diagnostics: { missing: ["b"], extra: ["c"] },
+      },
+    ]);
+  });
+
+  it("refuses a fixture pinned to another comparator version before running it", async () => {
+    let runs = 0;
+    const fixture: DriftlyFixture = {
+      id: "pinned",
+      golden: { trail: ["a"], usage: {} },
+      comparators: { trail: "selection-set@1" },
+    };
+    const runner = {
+      run: () => {
+        runs += 1;
+        return fixture.golden;
+      },
+    };
+
+    await expect(runDriftly(fixture, runner, { trail: selection })).rejects.toBeInstanceOf(
+      ComparatorMismatchError,
+    );
+    await expect(runDriftly(fixture, runner)).rejects.toBeInstanceOf(ComparatorMismatchError);
+    expect(runs).toBe(0);
+
+    const current: DriftlyFixture = {
+      ...fixture,
+      comparators: { trail: "selection-set@2", usage: exactComparator.id },
+    };
+    const results = await runSuite([current], staticRunner(current), { trail: selection });
+    expect(results[0]?.ok).toBe(true);
+  });
+
+  it.each(["", "exact", "exact@", "@1", "has space@1"])("rejects the comparator id %o", (id) => {
+    expect(() => defineComparator({ id, matches: () => true })).toThrow(RangeError);
+  });
+
+  it("rejects unknown fields and non-boolean verdicts", () => {
+    const golden = { trail: [], usage: {} };
+    expect(() =>
+      compareDriftly("case", golden, golden, { trial: selection } as unknown as Record<
+        string,
+        DriftlyComparator
+      >),
+    ).toThrow(RangeError);
+    expect(() =>
+      compareDriftly("case", golden, golden, {}, { trial: exactComparator.id } as unknown as Record<
+        string,
+        string
+      >),
+    ).toThrow(RangeError);
+    const loose = { id: "loose@1", matches: () => 1 as unknown as boolean };
+    expect(() => compareDriftly("case", golden, golden, { trail: loose })).toThrow(TypeError);
+  });
+});
+
+describe("parity", () => {
+  it("produces the recorded result for the shared pinned fixture", async () => {
+    const root = join(
+      import.meta.dirname,
+      "..",
+      "..",
+      "..",
+      "..",
+      "fixtures",
+      "parity",
+      "pinned-exact",
+    );
+    const read = (name: string) => JSON.parse(readFileSync(join(root, name), "utf8"));
+    const fixture = read("fixture.json") as DriftlyFixture;
+    const observed = read("observed.json");
+    const expected = read("result.json");
+
+    const result = await runDriftly(fixture, { run: () => observed });
+
+    expect(result.id).toBe(expected.id);
+    expect(result.ok).toBe(expected.ok);
+    expect(result.comparators).toEqual(expected.comparators);
+    expect(result.diffs.map(({ field, comparator }) => ({ field, comparator }))).toEqual(
+      expected.diffs,
+    );
+  });
+});

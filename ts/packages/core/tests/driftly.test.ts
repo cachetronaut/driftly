@@ -18,7 +18,16 @@ describe("Driftly core", () => {
       },
     });
 
-    expect(result).toEqual({ id: "allow_path", ok: true, diffs: [] });
+    expect(result).toEqual({
+      id: "allow_path",
+      ok: true,
+      diffs: [],
+      comparators: {
+        trail: "driftly.exact@1",
+        usage: "driftly.exact@1",
+        graph: "driftly.exact@1",
+      },
+    });
   });
 
   it("reports readable diffs when gateway output changes", async () => {

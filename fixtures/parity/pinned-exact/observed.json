@@ -1,0 +1,4 @@
+{
+  "trail": [{ "stage": "authorize", "ok": true }, { "stage": "settle", "ok": false }],
+  "usage": { "budget_task": { "cumulative": { "tokens": 120 } } }
+}

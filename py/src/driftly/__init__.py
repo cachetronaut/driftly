@@ -1,4 +1,8 @@
 from .core import (
+    EXACT,
+    FIELDS,
+    ComparatorMismatch,
+    DriftlyComparator,
     DriftlyDiff,
     DriftlyFixture,
     DriftlyGolden,
@@ -7,12 +11,17 @@ from .core import (
     canonicalize,
     compare_driftly,
     passed,
+    resolve_comparators,
     run_driftly,
     run_suite,
     vouchr_to_fixture,
 )
 
 __all__ = [
+    "EXACT",
+    "FIELDS",
+    "ComparatorMismatch",
+    "DriftlyComparator",
     "DriftlyDiff",
     "DriftlyFixture",
     "DriftlyGolden",
@@ -22,6 +31,7 @@ __all__ = [
     "canonicalize",
     "compare_driftly",
     "passed",
+    "resolve_comparators",
     "run_driftly",
     "run_suite",
 ]

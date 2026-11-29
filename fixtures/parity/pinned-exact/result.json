@@ -1,0 +1,6 @@
+{
+  "id": "pinned-exact",
+  "ok": false,
+  "comparators": { "trail": "driftly.exact@1", "usage": "driftly.exact@1", "graph": "driftly.exact@1" },
+  "diffs": [{ "field": "trail", "comparator": "driftly.exact@1" }]
+}

@@ -1,6 +1,6 @@
 [project]
 name = "driftly"
-version = "0.0.0"
+version = "0.1.0"
 description = "Fixture-based regression checks for agent-fabric gateway behavior."
 readme = "README.md"
 requires-python = ">=3.11"
