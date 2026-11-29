@@ -233,6 +233,12 @@ describe("parity", () => {
     expect(JSON.parse(JSON.stringify(result.diffs[0]))).toHaveProperty("diagnostics", null);
   });
 
+  it("orders keys that locale comparison would tie", () => {
+    const golden = { trail: [], usage: JSON.parse('{"Café":1,"Cafe\\u0301":2}') };
+    const observed = { trail: [], usage: JSON.parse('{"Cafe\\u0301":2,"Café":1}') };
+    expect(compareDriftly("case", golden, observed).ok).toBe(true);
+  });
+
   it("accepts results that only carry ok in passed", () => {
     expect(passed([{ id: "legacy", ok: true, diffs: [] }])).toBe(true);
   });

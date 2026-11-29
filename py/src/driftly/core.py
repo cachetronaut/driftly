@@ -184,7 +184,7 @@ def canonicalize(value: object) -> str:
 
 
 def _integral(value: object) -> object:
-    if isinstance(value, bool):
+    if value is None or isinstance(value, bool | str):
         return value
     if isinstance(value, int | float):
         double = float(value)

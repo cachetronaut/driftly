@@ -225,3 +225,17 @@ def test_pins_are_read_before_the_runner_executes() -> None:
             return DriftlyObserved([], {})
 
     assert asyncio.run(run_driftly(fixture, PinChanger())).ok
+
+
+def test_string_enums_compare_as_their_string_values() -> None:
+    from enum import StrEnum
+
+    class Status(StrEnum):
+        ALLOW = "allow"
+
+    result = compare_driftly(
+        "case",
+        DriftlyGolden([{"status": "allow"}], {}),
+        DriftlyObserved([{"status": Status.ALLOW}], {}),
+    )
+    assert result.ok
