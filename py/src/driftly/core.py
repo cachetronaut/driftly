@@ -75,7 +75,7 @@ class DriftlyResult:
     id: str
     ok: bool
     diffs: list[DriftlyDiff] = field(default_factory=list)
-    comparators: dict[str, str] = field(default_factory=dict)
+    comparators: dict[str, str] = field(default_factory=dict, compare=False)
 
 
 Comparators = Mapping[str, DriftlyComparator]
@@ -176,7 +176,21 @@ def vouchr_to_fixture(
 
 
 def canonicalize(value: object) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), default=_json_default)
+    return json.dumps(
+        _integral(value), sort_keys=True, separators=(",", ":"), default=_json_default
+    )
+
+
+def _integral(value: object) -> object:
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, dict):
+        return {key: _integral(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_integral(item) for item in value]
+    if hasattr(value, "__dict__") and not isinstance(value, type):
+        return _integral(_json_default(value))
+    return value
 
 
 def _compare_field(

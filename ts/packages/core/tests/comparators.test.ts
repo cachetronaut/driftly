@@ -8,6 +8,7 @@ import {
   type DriftlyFixture,
   defineComparator,
   exactComparator,
+  passed,
   runDriftly,
   runSuite,
 } from "../src/index.js";
@@ -73,8 +74,8 @@ describe("comparators", () => {
     expect(result.diffs).toEqual([
       {
         field: "trail",
-        expected: undefined,
-        actual: undefined,
+        expected: null,
+        actual: null,
         comparator: "spoken-words@1",
         diagnostics: { expected_words: 4, actual_words: 4, missing: 1 },
       },
@@ -161,8 +162,42 @@ describe("parity", () => {
     expect(result.id).toBe(expected.id);
     expect(result.ok).toBe(expected.ok);
     expect(result.comparators).toEqual(expected.comparators);
-    expect(result.diffs.map(({ field, comparator }) => ({ field, comparator }))).toEqual(
-      expected.diffs,
+    expect(JSON.parse(JSON.stringify(result.diffs))).toEqual(expected.diffs);
+  });
+
+  it("hands missing fields to hooks as null and resolves comparators once", async () => {
+    const seen: unknown[] = [];
+    const graph = defineComparator({
+      id: "graph-null@1",
+      matches: (expected, actual) => {
+        seen.push([expected, actual]);
+        return true;
+      },
+    });
+    compareDriftly("case", { trail: [], usage: {} }, { trail: [], usage: {} }, { graph });
+    expect(seen).toEqual([[null, null]]);
+
+    const lenient = defineComparator({ id: "lenient@1", matches: () => true });
+    const comparators: Record<string, DriftlyComparator> = { trail: lenient };
+    const fixture: DriftlyFixture = {
+      id: "pinned",
+      golden: { trail: [], usage: {} },
+      comparators: { trail: "lenient@1" },
+    };
+    const result = await runDriftly(
+      fixture,
+      {
+        run: () => {
+          comparators.trail = defineComparator({ id: "lenient@2", matches: () => true });
+          return fixture.golden;
+        },
+      },
+      comparators,
     );
+    expect(result.comparators.trail).toBe("lenient@1");
+  });
+
+  it("accepts results that only carry ok in passed", () => {
+    expect(passed([{ id: "legacy", ok: true, diffs: [] }])).toBe(true);
   });
 });

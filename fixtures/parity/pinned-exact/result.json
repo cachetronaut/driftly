@@ -2,5 +2,13 @@
   "id": "pinned-exact",
   "ok": false,
   "comparators": { "trail": "driftly.exact@1", "usage": "driftly.exact@1", "graph": "driftly.exact@1" },
-  "diffs": [{ "field": "trail", "comparator": "driftly.exact@1" }]
+  "diffs": [
+    {
+      "field": "trail",
+      "expected": [{ "stage": "authorize", "ok": true }, { "stage": "settle", "ok": true }],
+      "actual": [{ "stage": "authorize", "ok": true }, { "stage": "settle", "ok": false }],
+      "comparator": "driftly.exact@1",
+      "diagnostics": null
+    }
+  ]
 }

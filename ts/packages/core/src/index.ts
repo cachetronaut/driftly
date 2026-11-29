@@ -63,7 +63,7 @@ export interface DriftlyDiff {
   readonly expected: unknown;
   readonly actual: unknown;
   readonly comparator: string;
-  readonly diagnostics?: unknown;
+  readonly diagnostics: unknown;
 }
 
 export interface DriftlyResult {
@@ -85,9 +85,9 @@ export async function runDriftly(
   runner: DriftlyRunner,
   comparators: DriftlyComparators = {},
 ): Promise<DriftlyResult> {
-  resolveComparators(comparators, fixture.comparators);
+  const chosen = resolveComparators(comparators, fixture.comparators);
   const observed = await runner.run(fixture);
-  return compareDriftly(fixture.id, fixture.golden, observed, comparators, fixture.comparators);
+  return compareResolved(fixture.id, fixture.golden, observed, chosen);
 }
 
 export async function runSuite(
@@ -109,10 +109,18 @@ export function compareDriftly(
   comparators: DriftlyComparators = {},
   pinned: DriftlyPins = {},
 ): DriftlyResult {
-  const chosen = resolveComparators(comparators, pinned);
+  return compareResolved(id, golden, observed, resolveComparators(comparators, pinned));
+}
+
+function compareResolved(
+  id: string,
+  golden: DriftlyGolden,
+  observed: DriftlyObserved,
+  chosen: Readonly<Record<DriftlyField, DriftlyComparator>>,
+): DriftlyResult {
   const diffs: DriftlyDiff[] = [];
   for (const field of driftlyFields) {
-    const diff = compareField(field, golden[field], observed[field], chosen[field]);
+    const diff = compareField(field, golden[field] ?? null, observed[field] ?? null, chosen[field]);
     if (diff !== undefined) {
       diffs.push(diff);
     }
@@ -155,7 +163,9 @@ export function resolveComparators(
   return chosen;
 }
 
-export function passed(results: readonly DriftlyResult[]): boolean {
+export function passed<Result extends { readonly ok: boolean }>(
+  results: readonly Result[],
+): boolean {
   return results.every((result) => result.ok);
 }
 
@@ -203,15 +213,13 @@ function compareField(
   if (verdict) {
     return undefined;
   }
-  const diff: DriftlyDiff = {
+  return {
     field,
-    expected: comparator.redact ? undefined : expected,
-    actual: comparator.redact ? undefined : actual,
+    expected: comparator.redact ? null : expected,
+    actual: comparator.redact ? null : actual,
     comparator: comparator.id,
+    diagnostics: comparator.diagnose === undefined ? null : comparator.diagnose(expected, actual),
   };
-  return comparator.diagnose === undefined
-    ? diff
-    : { ...diff, diagnostics: comparator.diagnose(expected, actual) };
 }
 
 function replacer(_key: string, value: unknown): unknown {

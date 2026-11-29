@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, cast
 
@@ -14,6 +15,7 @@ from driftly import (
     DriftlyFixture,
     DriftlyGolden,
     DriftlyObserved,
+    DriftlyResult,
     compare_driftly,
     run_driftly,
     run_suite,
@@ -181,6 +183,21 @@ def test_shared_parity_fixture_produces_the_recorded_result() -> None:
     assert result.id == expected["id"]
     assert result.ok == expected["ok"]
     assert result.comparators == expected["comparators"]
-    assert [{"field": d.field, "comparator": d.comparator} for d in result.diffs] == expected[
-        "diffs"
-    ]
+    assert [asdict(diff) for diff in result.diffs] == expected["diffs"]
+
+
+def test_results_compare_by_outcome_and_missing_fields_reach_hooks_as_none() -> None:
+    assert compare_driftly(
+        "legacy", DriftlyGolden([], {}), DriftlyObserved([], {})
+    ) == DriftlyResult("legacy", True)
+    seen: list[tuple[Any, Any]] = []
+    graph = DriftlyComparator(
+        id="graph-null@1", matches=lambda expected, actual: seen.append((expected, actual)) or True
+    )
+    compare_driftly("case", DriftlyGolden([], {}), DriftlyObserved([], {}), {"graph": graph})
+    assert seen == [(None, None)]
+
+
+def test_exact_comparison_treats_integral_floats_like_integers() -> None:
+    result = compare_driftly("case", DriftlyGolden([], {"n": 1}), DriftlyObserved([], {"n": 1.0}))
+    assert result.ok
