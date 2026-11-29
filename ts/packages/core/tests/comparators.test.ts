@@ -194,7 +194,43 @@ describe("parity", () => {
       },
       comparators,
     );
-    expect(result.comparators.trail).toBe("lenient@1");
+    expect(result.comparators?.trail).toBe("lenient@1");
+  });
+
+  it("keeps the comparator it resolved even if the caller mutates it mid-run", async () => {
+    const strict = { id: "strict@1", matches: () => false };
+    const fixture: DriftlyFixture = {
+      id: "pinned",
+      golden: { trail: [], usage: {} },
+      comparators: { trail: "strict@1" },
+    };
+    const result = await runDriftly(
+      fixture,
+      {
+        run: () => {
+          Object.assign(strict, { id: "strict@2", matches: () => true });
+          return fixture.golden;
+        },
+      },
+      { trail: strict },
+    );
+    expect(result.ok).toBe(false);
+    expect(result.comparators?.trail).toBe("strict@1");
+  });
+
+  it("stores a diagnose that returns undefined as null", () => {
+    const silent = defineComparator({
+      id: "silent@1",
+      matches: () => false,
+      diagnose: () => undefined,
+    });
+    const result = compareDriftly(
+      "case",
+      { trail: [], usage: {} },
+      { trail: [], usage: {} },
+      { graph: silent },
+    );
+    expect(JSON.parse(JSON.stringify(result.diffs[0]))).toHaveProperty("diagnostics", null);
   });
 
   it("accepts results that only carry ok in passed", () => {

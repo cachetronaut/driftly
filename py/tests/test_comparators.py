@@ -201,3 +201,24 @@ def test_results_compare_by_outcome_and_missing_fields_reach_hooks_as_none() -> 
 def test_exact_comparison_treats_integral_floats_like_integers() -> None:
     result = compare_driftly("case", DriftlyGolden([], {"n": 1}), DriftlyObserved([], {"n": 1.0}))
     assert result.ok
+
+
+def test_exact_comparison_matches_numbers_the_way_javascript_does() -> None:
+    golden = DriftlyGolden([], json.loads('{"n": 100000000000000000000000}'))
+    observed = DriftlyObserved([], json.loads('{"n": 1e23}'))
+    assert compare_driftly("case", golden, observed).ok
+    assert not compare_driftly(
+        "case", DriftlyGolden([], {"n": True}), DriftlyObserved([], {"n": 1})
+    ).ok
+
+
+def test_pins_are_read_before_the_runner_executes() -> None:
+    pins = {"trail": EXACT.id}
+    fixture = DriftlyFixture(id="pinned", golden=DriftlyGolden([], {}), comparators=pins)
+
+    class PinChanger:
+        def run(self, fixture: DriftlyFixture) -> DriftlyObserved:
+            pins["trail"] = "other@9"
+            return DriftlyObserved([], {})
+
+    assert asyncio.run(run_driftly(fixture, PinChanger())).ok

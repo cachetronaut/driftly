@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
 FIELDS = ("trail", "usage", "graph")
+_SAFE_INTEGER = 2**53
 _COMPARATOR_ID = re.compile(r"^[A-Za-z0-9_.:/-]+@[A-Za-z0-9_.-]+$")
 
 
@@ -88,7 +89,8 @@ class DriftlyRunner(Protocol):
 async def run_driftly(
     fixture: DriftlyFixture, runner: DriftlyRunner, comparators: Comparators | None = None
 ) -> DriftlyResult:
-    chosen = resolve_comparators(comparators, fixture.comparators)
+    pins = dict(fixture.comparators)
+    chosen = resolve_comparators(comparators, pins)
     observed = runner.run(fixture)
     if inspect.isawaitable(observed):
         observed = await observed
@@ -97,7 +99,7 @@ async def run_driftly(
         fixture.golden,
         cast(DriftlyObserved, observed),
         chosen,
-        pinned=fixture.comparators,
+        pinned=pins,
     )
 
 
@@ -182,8 +184,12 @@ def canonicalize(value: object) -> str:
 
 
 def _integral(value: object) -> object:
-    if isinstance(value, float) and value.is_integer():
-        return int(value)
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int | float):
+        if float(value).is_integer() and abs(value) <= _SAFE_INTEGER:
+            return int(value)
+        return float(value)
     if isinstance(value, dict):
         return {key: _integral(item) for key, item in value.items()}
     if isinstance(value, list | tuple):

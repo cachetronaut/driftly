@@ -39,6 +39,17 @@ export function defineComparator(comparator: DriftlyComparator): DriftlyComparat
   return comparator;
 }
 
+function snapshot(comparator: DriftlyComparator): DriftlyComparator {
+  const checked = defineComparator(comparator);
+  const diagnose = checked.diagnose;
+  return Object.freeze({
+    id: checked.id,
+    matches: checked.matches.bind(checked),
+    ...(diagnose === undefined ? {} : { diagnose: diagnose.bind(checked) }),
+    ...(checked.redact === undefined ? {} : { redact: checked.redact }),
+  });
+}
+
 export const exactComparator: DriftlyComparator = defineComparator({
   id: "driftly.exact@1",
   matches: (expected, actual) => canonicalize(expected) === canonicalize(actual),
@@ -62,15 +73,15 @@ export interface DriftlyDiff {
   readonly field: DriftlyField;
   readonly expected: unknown;
   readonly actual: unknown;
-  readonly comparator: string;
-  readonly diagnostics: unknown;
+  readonly comparator?: string;
+  readonly diagnostics?: unknown;
 }
 
 export interface DriftlyResult {
   readonly id: string;
   readonly ok: boolean;
   readonly diffs: readonly DriftlyDiff[];
-  readonly comparators: Readonly<Record<DriftlyField, string>>;
+  readonly comparators?: Readonly<Record<DriftlyField, string>>;
 }
 
 export interface VouchrRecordLike {
@@ -85,7 +96,7 @@ export async function runDriftly(
   runner: DriftlyRunner,
   comparators: DriftlyComparators = {},
 ): Promise<DriftlyResult> {
-  const chosen = resolveComparators(comparators, fixture.comparators);
+  const chosen = resolveComparators(comparators, { ...fixture.comparators });
   const observed = await runner.run(fixture);
   return compareResolved(fixture.id, fixture.golden, observed, chosen);
 }
@@ -148,9 +159,9 @@ export function resolveComparators(
     requireField(field);
   }
   const chosen = {
-    trail: defineComparator(comparators.trail ?? exactComparator),
-    usage: defineComparator(comparators.usage ?? exactComparator),
-    graph: defineComparator(comparators.graph ?? exactComparator),
+    trail: snapshot(comparators.trail ?? exactComparator),
+    usage: snapshot(comparators.usage ?? exactComparator),
+    graph: snapshot(comparators.graph ?? exactComparator),
   };
   for (const field of driftlyFields) {
     const wanted = pinned[field];
@@ -218,7 +229,8 @@ function compareField(
     expected: comparator.redact ? null : expected,
     actual: comparator.redact ? null : actual,
     comparator: comparator.id,
-    diagnostics: comparator.diagnose === undefined ? null : comparator.diagnose(expected, actual),
+    diagnostics:
+      comparator.diagnose === undefined ? null : (comparator.diagnose(expected, actual) ?? null),
   };
 }
 
