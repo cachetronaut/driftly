@@ -1,0 +1,8 @@
+{
+  "id": "pinned-exact",
+  "golden": {
+    "trail": [{ "stage": "authorize", "ok": true }, { "stage": "settle", "ok": true }],
+    "usage": { "budget_task": { "cumulative": { "tokens": 120 } } }
+  },
+  "comparators": { "trail": "driftly.exact@1", "usage": "driftly.exact@1" }
+}
