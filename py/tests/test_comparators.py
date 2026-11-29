@@ -207,6 +207,9 @@ def test_exact_comparison_matches_numbers_the_way_javascript_does() -> None:
     golden = DriftlyGolden([], json.loads('{"n": 100000000000000000000000}'))
     observed = DriftlyObserved([], json.loads('{"n": 1e23}'))
     assert compare_driftly("case", golden, observed).ok
+    assert compare_driftly(
+        "case", DriftlyGolden([], 9007199254740992), DriftlyObserved([], 9007199254740993)
+    ).ok
     assert not compare_driftly(
         "case", DriftlyGolden([], {"n": True}), DriftlyObserved([], {"n": 1})
     ).ok

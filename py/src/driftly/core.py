@@ -187,9 +187,10 @@ def _integral(value: object) -> object:
     if isinstance(value, bool):
         return value
     if isinstance(value, int | float):
-        if float(value).is_integer() and abs(value) <= _SAFE_INTEGER:
-            return int(value)
-        return float(value)
+        double = float(value)
+        if double.is_integer() and abs(double) <= _SAFE_INTEGER:
+            return int(double)
+        return double
     if isinstance(value, dict):
         return {key: _integral(item) for key, item in value.items()}
     if isinstance(value, list | tuple):
